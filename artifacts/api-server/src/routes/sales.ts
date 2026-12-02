@@ -235,6 +235,10 @@ router.delete("/sales/:id", async (req, res): Promise<void> => {
       .where(and(eq(salesTable.id, params.data.id), eq(salesTable.companyId, req.companyId!)));
     if (!sale) return false;
     const items = await tx.select().from(saleItemsTable).where(eq(saleItemsTable.saleId, sale.id));
+    // La anulación se registra el mismo día de la venta (venta + 1 segundo, o +1 ms si
+    // cruzaría la medianoche de Bogotá), no el día en que se hace la anulación.
+    const afterSale = new Date(sale.createdAt.getTime() + 1000);
+    const annulmentDate = bogotaDayKey(afterSale) === bogotaDayKey(sale.createdAt) ? afterSale : new Date(sale.createdAt.getTime() + 1);
     for (const item of items) {
       const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, item.productId));
       if (!product) continue;
@@ -251,6 +255,7 @@ router.delete("/sales/:id", async (req, res): Promise<void> => {
         stockBefore: product.stock,
         stockAfter,
         note: `Venta #${sale.saleNumber} anulada`,
+        createdAt: annulmentDate,
       });
     }
     await tx.delete(saleItemsTable).where(eq(saleItemsTable.saleId, sale.id));
