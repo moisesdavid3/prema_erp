@@ -141,7 +141,7 @@ router.patch("/products/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Revisa los datos e inténtalo nuevamente." });
     return;
   }
-  const { stock: nextStock, stockNote, ...rest } = parsed.data;
+  const { stock: nextStock, stockNote, stockDate, ...rest } = parsed.data;
   const [current] = await getDb().select().from(productsTable)
     .where(and(eq(productsTable.id, params.data.id), eq(productsTable.companyId, req.companyId!)));
   if (!current) {
@@ -162,9 +162,11 @@ router.patch("/products/:id", async (req, res): Promise<void> => {
         name: rest.name?.trim(),
         supplier: supplierName,
         supplierId,
-        category: rest.category?.trim() || null,
-        content: rest.content?.trim() || null,
-        description: rest.description?.trim() || null,
+        // Solo se tocan los campos que vienen en la petición: un ajuste de existencia
+        // envía únicamente stock/fecha/motivo y no debe borrar categoría, contenido ni descripción.
+        category: rest.category !== undefined ? rest.category.trim() || null : undefined,
+        content: rest.content !== undefined ? rest.content.trim() || null : undefined,
+        description: rest.description !== undefined ? rest.description.trim() || null : undefined,
         updatedAt: new Date(),
       })
       .where(and(eq(productsTable.id, current.id), eq(productsTable.companyId, req.companyId!)))
@@ -179,7 +181,7 @@ router.patch("/products/:id", async (req, res): Promise<void> => {
         stockBefore: current.stock,
         stockAfter: nextStock,
         note: stockNote?.trim() || "Ajuste manual de existencia",
-        createdAt: parsed.data.stockDate ?? new Date(),
+        createdAt: stockDate ?? new Date(),
       });
     }
     return row;
